@@ -68,7 +68,7 @@ test('FanQieNovel keeps the narrowed ad and log rules', async () => {
   }
 });
 
-test('FanQieNovel forces Fanqie and ByteDance hosts off QUIC and blocks external UDP 53', async () => {
+test('FanQieNovel forces Fanqie and ByteDance hosts off QUIC without blocking UDP 53', async () => {
   const module = await readFile(resolve(rootDir, 'FanQieNovel.sgmodule'), 'utf8');
   const ruleSection = module.split('[Rule]')[1]?.split(/^\[/m)[0] ?? '';
   const ruleLines = ruleSection.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
@@ -76,7 +76,7 @@ test('FanQieNovel forces Fanqie and ByteDance hosts off QUIC and blocks external
   for (const line of ruleLines) {
     if (line.startsWith('AND,')) {
       assert.equal(hasBalancedParens(line), true, `unbalanced parens: ${line}`);
-      assert.match(line, /,(DIRECT|REJECT|REJECT-DROP)$/, `unexpected policy: ${line}`);
+      assert.match(line, /,REJECT$/, `unexpected policy: ${line}`);
     }
   }
 
@@ -101,23 +101,7 @@ test('FanQieNovel forces Fanqie and ByteDance hosts off QUIC and blocks external
     ruleLines.includes('AND,((DOMAIN,webcast5-open-lf.douyin.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT'),
     'missing QUIC reject for webcast5-open-lf.douyin.com',
   );
-
-  const externalDnsRejectIdx = ruleLines.indexOf('AND,((PROTOCOL,UDP),(DEST-PORT,53)),REJECT-DROP');
-  assert.ok(externalDnsRejectIdx > 0, 'missing external UDP 53 reject-drop rule');
-
-  for (const cidr of [
-    'IP-CIDR,10.0.0.0/8,no-resolve',
-    'IP-CIDR,127.0.0.0/8,no-resolve',
-    'IP-CIDR,169.254.0.0/16,no-resolve',
-    'IP-CIDR,172.16.0.0/12,no-resolve',
-    'IP-CIDR,192.168.0.0/16,no-resolve',
-    'IP-CIDR6,::1/128,no-resolve',
-    'IP-CIDR6,fc00::/7,no-resolve',
-    'IP-CIDR6,fe80::/10,no-resolve',
-  ]) {
-    const idx = ruleLines.indexOf(`AND,((PROTOCOL,UDP),(DEST-PORT,53),(${cidr})),DIRECT`);
-    assert.ok(idx >= 0 && idx < externalDnsRejectIdx, `LAN UDP 53 bypass must precede reject: ${cidr}`);
-  }
+  assert.equal(ruleLines.some((line) => line.includes('DEST-PORT,53')), false, 'must not include global UDP 53 rules');
 });
 
 test('FanQieNovel excludes the four MITM hosts that break verification', async () => {

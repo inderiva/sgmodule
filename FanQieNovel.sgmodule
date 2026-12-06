@@ -1,6 +1,6 @@
 #!url=https://raw.githubusercontent.com/inderiva/sgmodule/master/FanQieNovel.sgmodule
 #!name=番茄小说 @zqzess
-#!desc=番茄小说广告屏蔽（精确规则版，禁用番茄/字节 QUIC 并拦截外网直连 UDP 53）
+#!desc=番茄小说广告屏蔽（精确规则版，禁用番茄/字节 QUIC）
 
 [Rule]
 DOMAIN,p6-ad-sign.byteimg.com,REJECT
@@ -60,17 +60,6 @@ AND,((DOMAIN-SUFFIX,pstatp.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
 AND,((DOMAIN-SUFFIX,pangolin-sdk-toutiao.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
 AND,((DOMAIN-SUFFIX,pglstatp-toutiao.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
 AND,((DOMAIN,webcast5-open-lf.douyin.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
-
-# 放行局域网/回环 UDP 53，静默丢弃 App 绕过系统 DNS 的外网直连 UDP 53（避免 REJECT 触发毫秒级重试风暴）
-AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR,10.0.0.0/8,no-resolve)),DIRECT
-AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR,127.0.0.0/8,no-resolve)),DIRECT
-AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR,169.254.0.0/16,no-resolve)),DIRECT
-AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR,172.16.0.0/12,no-resolve)),DIRECT
-AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR,192.168.0.0/16,no-resolve)),DIRECT
-AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR6,::1/128,no-resolve)),DIRECT
-AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR6,fc00::/7,no-resolve)),DIRECT
-AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR6,fe80::/10,no-resolve)),DIRECT
-AND,((PROTOCOL,UDP),(DEST-PORT,53)),REJECT-DROP
 
 [URL Rewrite]
 ^https?:\/\/.+\.pangolin-sdk-toutiao\.com\/api\/ad\/union\/sdk\/(get_ads|stats|settings)\/ _ reject
