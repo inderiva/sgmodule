@@ -17,9 +17,13 @@ DOMAIN,ads3-normal-lf.zijieapi.com,REJECT
 DOMAIN,ads5-normal-lf.zijieapi.com,REJECT
 DOMAIN,feedback-c.zijieapi.com,REJECT
 DOMAIN,log-api.pangolin-sdk-toutiao.com,REJECT
+DOMAIN,log0-applog-lf.fqnovel.com,REJECT
 DOMAIN,mcs.zijieapi.com,REJECT
+DOMAIN,mon.toutiaocloud.com,REJECT
 DOMAIN,mon.zijieapi.com,REJECT
+DOMAIN,mon3-misc-lf.fqnovel.com,REJECT
 DOMAIN,mon11-misc-lf.fqnovel.com,REJECT
+DOMAIN,rtlog3-applog-lf.fqnovel.com,REJECT
 DOMAIN,rtlog5-applog-lf.fqnovel.com,REJECT
 DOMAIN,s2s.adjust.cn,REJECT
 DOMAIN,timon.zijieapi.com,REJECT
@@ -57,7 +61,7 @@ AND,((DOMAIN-SUFFIX,pangolin-sdk-toutiao.com),(PROTOCOL,UDP),(DEST-PORT,443)),RE
 AND,((DOMAIN-SUFFIX,pglstatp-toutiao.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
 AND,((DOMAIN,webcast5-open-lf.douyin.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
 
-# 放行局域网/回环 UDP 53，拦截 App 绕过系统 DNS 的外网直连 UDP 53 查询
+# 放行局域网/回环 UDP 53，静默丢弃 App 绕过系统 DNS 的外网直连 UDP 53（避免 REJECT 触发毫秒级重试风暴）
 AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR,10.0.0.0/8,no-resolve)),DIRECT
 AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR,127.0.0.0/8,no-resolve)),DIRECT
 AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR,169.254.0.0/16,no-resolve)),DIRECT
@@ -66,7 +70,7 @@ AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR,192.168.0.0/16,no-resolve)),DIRECT
 AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR6,::1/128,no-resolve)),DIRECT
 AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR6,fc00::/7,no-resolve)),DIRECT
 AND,((PROTOCOL,UDP),(DEST-PORT,53),(IP-CIDR6,fe80::/10,no-resolve)),DIRECT
-AND,((PROTOCOL,UDP),(DEST-PORT,53)),REJECT
+AND,((PROTOCOL,UDP),(DEST-PORT,53)),REJECT-DROP
 
 [URL Rewrite]
 ^https?:\/\/.+\.pangolin-sdk-toutiao\.com\/api\/ad\/union\/sdk\/(get_ads|stats|settings)\/ _ reject

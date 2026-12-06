@@ -24,12 +24,16 @@ test('FanQieNovel keeps the narrowed ad and log rules', async () => {
 
   for (const rule of [
     'DOMAIN,log-api.pangolin-sdk-toutiao.com,REJECT',
+    'DOMAIN,log0-applog-lf.fqnovel.com,REJECT',
     'DOMAIN,ads3-normal-lf.zijieapi.com,REJECT',
     'DOMAIN,ads5-normal-lf.zijieapi.com,REJECT',
     'DOMAIN,feedback-c.zijieapi.com,REJECT',
     'DOMAIN,mcs.zijieapi.com,REJECT',
+    'DOMAIN,mon.toutiaocloud.com,REJECT',
     'DOMAIN,mon.zijieapi.com,REJECT',
+    'DOMAIN,mon3-misc-lf.fqnovel.com,REJECT',
     'DOMAIN,mon11-misc-lf.fqnovel.com,REJECT',
+    'DOMAIN,rtlog3-applog-lf.fqnovel.com,REJECT',
     'DOMAIN,rtlog5-applog-lf.fqnovel.com,REJECT',
     'DOMAIN,s2s.adjust.cn,REJECT',
     'DOMAIN,timon.zijieapi.com,REJECT',
@@ -72,7 +76,7 @@ test('FanQieNovel forces Fanqie and ByteDance hosts off QUIC and blocks external
   for (const line of ruleLines) {
     if (line.startsWith('AND,')) {
       assert.equal(hasBalancedParens(line), true, `unbalanced parens: ${line}`);
-      assert.match(line, /,(DIRECT|REJECT)$/, `unexpected policy: ${line}`);
+      assert.match(line, /,(DIRECT|REJECT|REJECT-DROP)$/, `unexpected policy: ${line}`);
     }
   }
 
@@ -98,8 +102,8 @@ test('FanQieNovel forces Fanqie and ByteDance hosts off QUIC and blocks external
     'missing QUIC reject for webcast5-open-lf.douyin.com',
   );
 
-  const externalDnsRejectIdx = ruleLines.indexOf('AND,((PROTOCOL,UDP),(DEST-PORT,53)),REJECT');
-  assert.ok(externalDnsRejectIdx > 0, 'missing external UDP 53 reject rule');
+  const externalDnsRejectIdx = ruleLines.indexOf('AND,((PROTOCOL,UDP),(DEST-PORT,53)),REJECT-DROP');
+  assert.ok(externalDnsRejectIdx > 0, 'missing external UDP 53 reject-drop rule');
 
   for (const cidr of [
     'IP-CIDR,10.0.0.0/8,no-resolve',
