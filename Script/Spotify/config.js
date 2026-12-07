@@ -1,8 +1,26 @@
 // Spotify 9.2.6 returns configuration assignments and account attributes separately.
-const adFlags = new Set([
+const disabledDisplayFlags = new Set([
   'enable_ads', 'enable_audio_ads', 'enable_display_ads', 'enable_video_ads',
   'enable_ads_on_podcast', 'enable_leave_behind_ads_card_element',
+  'enable_premium_upsell', 'show_premium_upsell', 'enable_upsell', 'show_upsell',
+  'enable_home_upsell', 'enable_search_upsell', 'is_promo_cta_enabled',
+  'enable_promotions_on_home', 'enable_promotions_on_search',
+  'show_time_cap_upsell_with_premium_badge', 'music_video_upsell_enabled',
+  'enable_video_time_cap_upsell', 'enable_video_time_cap_upsell_on_search',
+  'is_gbb_upsell_enabled', 'should_show_pigeon_upsell',
+  'is_ad_on_app_open_enabled', 'ad_on_app_open_enabled', 'adonappopen_enabled',
 ]);
+
+// Upstream forceBool rules for promotion UI. The scope is part of the assignment ID.
+const promotionDefaults = [
+  ['ios-reinventfree-contextualupsellpremiumpromo-impl', 'is_promo_cta_enabled'],
+  ['ios-reinventfree-contextualupsellpremiumpromo-impl', 'show_time_cap_upsell_with_premium_badge'],
+  ['ios-reinventfree-controllerui-impl', 'enable_video_time_cap_upsell'],
+  ['ios-reinventfree-controllerui-impl', 'enable_video_time_cap_upsell_on_search'],
+  ['ios-reinventfree-timecappivot-impl', 'music_video_upsell_enabled'],
+  ['ios-settings-mediaqualitypageplugin-impl', 'is_gbb_upsell_enabled'],
+  ['ios-settings-mediaqualitypageplugin-impl', 'should_show_pigeon_upsell'],
+];
 
 // Return views into a private copy so unknown fields keep their original encoding.
 function fields(bytes) {
@@ -58,22 +76,64 @@ function disableBool(message, number) {
   return 1;
 }
 
-function patchConfiguration(message) {
-  // ResolveResponse wraps Configuration in field 1. Some responses contain it directly.
-  if (message.length === 1 && message[0].number === 1 && message[0].wire === 2) {
-    message = fields(message[0].bytes);
+function joinBytes(parts) {
+  const joined = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    joined.set(part, offset);
+    offset += part.length;
   }
+  return joined;
+}
+
+function lengthDelimited(number, bytes) {
+  const header = [number * 8 + 2];
+  let length = bytes.length;
+  while (length >= 128) {
+    header.push((length % 128) + 128);
+    length = Math.floor(length / 128);
+  }
+  header.push(length);
+  return joinBytes([header, bytes]);
+}
+
+function disabledAssignment(scope, name) {
+  // Scope and name are ASCII literals. An empty BoolValue represents false.
+  const ascii = text => Uint8Array.from(text, char => char.charCodeAt(0));
+  const id = joinBytes([lengthDelimited(1, ascii(scope)), lengthDelimited(2, ascii(name))]);
+  return lengthDelimited(3, joinBytes([lengthDelimited(1, id), [26, 0]]));
+}
+
+function patchConfiguration(bytes, fillDefaults) {
+  const envelope = fields(bytes);
+  const wrapped = envelope.length === 1 && envelope[0].number === 1 && envelope[0].wire === 2;
+  const config = wrapped ? envelope[0].bytes : bytes;
+  const message = wrapped ? fields(config) : envelope;
+  const present = new Set();
   let changed = 0;
   for (const field of message) {
     if (field.number !== 3 || field.wire !== 2) continue;
     const assignment = fields(field.bytes);
     const id = payload(assignment, 1);
+    if (!id) return { changed: 0 };
+    const parts = fields(id);
+    const scope = payload(parts, 1);
+    const name = payload(parts, 2);
+    if (!scope?.length || !name?.length) return { changed: 0 };
+    const flag = nameOf(name);
+    present.add(nameOf(scope) + '.' + flag);
     const bool = payload(assignment, 3);
-    if (id && bool && adFlags.has(nameOf(payload(fields(id), 2)))) {
-      changed += disableBool(fields(bool), 1);
+    if (bool && disabledDisplayFlags.has(flag)) changed += disableBool(fields(bool), 1);
+  }
+
+  if (fillDefaults && present.size) {
+    const missing = promotionDefaults.filter(([scope, name]) => !present.has(scope + '.' + name));
+    if (missing.length) {
+      const extended = joinBytes([config, ...missing.map(([scope, name]) => disabledAssignment(scope, name))]);
+      return { changed: changed + missing.length, body: wrapped ? lengthDelimited(1, extended) : extended };
     }
   }
-  return changed;
+  return { changed, body: bytes };
 }
 
 function patchAttributes(message) {
@@ -96,11 +156,12 @@ function handleResponse() {
   if (status !== 200 || !(body instanceof Uint8Array || body instanceof ArrayBuffer)) return {};
   const bytes = body instanceof ArrayBuffer ? new Uint8Array(body.slice(0)) : new Uint8Array(body);
   const path = $request.url.split('?')[0].replace(/^https:\/\/[^/]+/, '');
-  const message = fields(bytes);
-  const changed = path === '/nebula/v1/configuration/attributes'
-    ? patchAttributes(message) : patchConfiguration(message);
+  const result = path === '/nebula/v1/configuration/attributes'
+    ? { changed: patchAttributes(fields(bytes)), body: bytes }
+    : patchConfiguration(bytes, path === '/remote-config-resolver/v3/configuration');
+  const { changed } = result;
   console.log('spotify-proto-config ' + path + ' changed=' + changed);
-  return changed ? { body: bytes } : {};
+  return changed ? { body: result.body } : {};
 }
 
 let result = {};

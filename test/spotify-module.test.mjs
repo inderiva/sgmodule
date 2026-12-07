@@ -76,15 +76,15 @@ test('Spotify 9.2.6 config responses use the bundled handler for the observed ro
     assert.ok(!pattern.test(url));
   }
 
-  // Each fixture field is shorter than 128 bytes, so its length fits in one byte.
   function field(number, data) {
     const bytes = Buffer.from(data);
-    assert.ok(bytes.length < 128);
-    return Buffer.concat([Buffer.from([number * 8 + 2, bytes.length]), bytes]);
+    assert.ok(bytes.length < 16384);
+    const size = bytes.length < 128 ? [bytes.length] : [(bytes.length & 127) | 128, bytes.length >> 7];
+    return Buffer.concat([Buffer.from([number * 8 + 2, ...size]), bytes]);
   }
-  function assignment(name, value) {
-    const id = field(1, Buffer.concat([field(1, 'ios'), field(2, name)]));
-    return field(3, Buffer.concat([id, field(3, [8, value])]));
+  function assignment(name, value, scope = 'ios') {
+    const id = field(1, Buffer.concat([field(1, scope), field(2, name)]));
+    return field(3, Buffer.concat([id, field(3, value === undefined ? [] : [8, value])]));
   }
   function attribute(name, value) {
     return field(1, Buffer.concat([field(1, name), field(2, [16, value])]));
@@ -102,8 +102,30 @@ test('Spotify 9.2.6 config responses use the bundled handler for the observed ro
   }
 
   const config = value => Buffer.concat([assignment('enable_display_ads', value), assignment('other', 1)]);
-  assert.deepEqual(run(resolver + 'configuration', field(1, config(1))), field(1, config(0)));
+  const authenticated = resolver + 'configuration';
+  const updated = run(authenticated, config(1));
+  assert.deepEqual(updated.subarray(0, config(0).length), config(0));
+  const defaults = updated.subarray(config(0).length);
+  const cta = assignment('is_promo_cta_enabled', undefined, 'ios-reinventfree-contextualupsellpremiumpromo-impl');
+  assert.ok(defaults.includes(cta));
+  assert.deepEqual(run(authenticated, field(1, config(1))), field(1, updated));
+  assert.equal(run(authenticated, updated), undefined);
+  assert.equal(run(authenticated, field(1, updated)), undefined);
+  assert.equal(run(authenticated, field(2, 'error')), undefined);
+  const existing = assignment('is_promo_cta_enabled', 1, 'ios-reinventfree-contextualupsellpremiumpromo-impl');
+  const merged = run(authenticated, Buffer.concat([config(0), existing]));
+  assert.ok(!merged.includes(cta));
+  assert.ok(merged.includes(assignment('is_promo_cta_enabled', 0, 'ios-reinventfree-contextualupsellpremiumpromo-impl')));
+  assert.ok(run(authenticated, assignment('is_promo_cta_enabled', 0, 'other-scope')).includes(cta));
   assert.deepEqual(run(resolver + 'unauth/configuration', config(1)), config(0));
+  const promotions = value => Buffer.concat([
+    assignment('show_premium_upsell', value),
+    assignment('enable_promotions_on_home', value),
+    assignment('ad_on_app_open_enabled', value),
+    assignment('show_popup', 1),
+  ]);
+  assert.deepEqual(run(authenticated, promotions(1)), Buffer.concat([promotions(0), defaults]));
+  assert.equal(run(resolver + 'unauth/configuration', promotions(0)), undefined);
   const attributes = value => Buffer.concat([attribute('ads', value), attribute('other', 1)]);
   assert.deepEqual(run(nebula, attributes(1)), attributes(0));
   assert.equal(run(nebula, attributes(0)), undefined);
