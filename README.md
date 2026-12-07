@@ -13,6 +13,14 @@
 
 ---
 
+### 🎵 Spotify Enhance
+
+- **功能**：去广告、部分 Premium 功能；隐藏发现流、会员信息、AI DJ
+- **适用**：Spotify（启用后请重新登录；音质不支持 Very High）
+- **安装**：[链接](Spotify.Enhance.sgmodule?raw=true)
+
+---
+
 ### 📺 Bilibili Helper
 
 - **功能**：去弹幕、去广告、阻止 P2P

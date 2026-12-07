@@ -3,40 +3,80 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const protoScript = 'https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-proto-ev3.js';
+const loonScript = (name) =>
+  `https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/${name}`;
 
-test('Spotify URL rewrites block observed spclient ad endpoints without hitting normal APIs', async () => {
-  const module = await readFile(resolve(rootDir, 'Spotify.Enhance.sgmodule'), 'utf8');
+function parseRewrites(module) {
   const rewriteSection = module.split('[URL Rewrite]')[1]?.split(/^\[/m)[0] ?? '';
-  const rewriteLines = rewriteSection
+  return rewriteSection
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('#'));
+    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => {
+      const [pattern, action] = line.split(/\s+_\s+/);
+      return { pattern, action, regex: new RegExp(pattern) };
+    });
+}
 
-  assert.equal(rewriteLines.length, 4);
-  const regexes = rewriteLines.map((line) => {
-    const [pattern, action] = line.split(/\s+_\s+/);
-    assert.equal(action, 'reject-200', `unexpected rewrite action: ${line}`);
-    return new RegExp(pattern);
-  });
+function scriptLine(module, name) {
+  const line = module.split('\n').find((value) => value.startsWith(`${name} =`));
+  assert.ok(line, `missing script ${name}`);
+  return {
+    line,
+    pattern: new RegExp(line.match(/pattern=([^,]+)/)[1]),
+    scriptPath: line.match(/script-path=([^,]+)/)[1],
+  };
+}
 
-  const matchesAny = (url) => regexes.some((re) => re.test(url));
+function headerPatterns(module) {
+  const section = module.split('[Header Rewrite]')[1]?.split(/^\[/m)[0] ?? '';
+  return section
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('http-request '))
+    .map((line) => new RegExp(line.split(/\s+/)[1]));
+}
+
+test('Spotify URL rewrites cover Loon ad and UI endpoints without hitting normal APIs', async () => {
+  const module = await readFile(resolve(rootDir, 'Spotify.Enhance.sgmodule'), 'utf8');
+  const rewrites = parseRewrites(module);
+  assert.equal(rewrites.length, 8);
+  const byAction = (action) => rewrites.filter((item) => item.action === action);
+  assert.equal(byAction('reject-200').length, 4);
+  assert.equal(byAction('reject-dict').length, 4);
+
+  const matches = (url, action) =>
+    rewrites.some((item) => item.action === action && item.regex.test(url));
 
   for (const adUrl of [
     'https://guc3-spclient.spotify.com:443/ads/v3/ads?slots=preroll',
     'https://guc3-spclient.spotify.com:443/ads/v3/ads?slots=marquee',
-    'https://guc3-spclient.spotify.com:443/ads/v3/ads?slots=embedded-playlist',
+    'https://guc3-spclient.spotify.com:443/ads/v3/config',
     'https://spclient.wg.spotify.com/ads/v3/ads',
     'https://spclient.spotify.com/ads/v2/ads?slots=audio',
     'https://guc3-spclient.spotify.com:443/ad-logic/prefetch',
     'https://guc3-spclient.spotify.com:443/ad-logic/v3/config',
+    'https://guc3-spclient.spotify.com:443/ad-on-app-open',
+    'https://guc3-spclient.spotify.com:443/ads-service/ad-on-app-open?x=1',
+    'https://spclient.wg.spotify.com/premium-marketing/upsellOffer',
     'https://guc3-spclient.spotify.com:443/podcast-ap4p/leavebehinds/ads',
     'https://guc3-spclient.spotify.com:443/podcast-ap4p/leavebehinds/ads?foo=1',
     'https://guc3-spclient.spotify.com:443/sponsoredplaylist/v1/sponsored',
+    'https://guc3-spclient.spotify.com:443/gabo-receiver-service',
   ]) {
-    assert.equal(matchesAny(adUrl), true, `expected ad URL to match: ${adUrl}`);
+    assert.equal(matches(adUrl, 'reject-200'), true, `expected reject-200: ${adUrl}`);
+  }
+
+  for (const uiUrl of [
+    'https://guc3-spclient.spotify.com:443/pendragon',
+    'https://guc3-spclient.spotify.com:443/watch-feed-entrypoints/v1/discovery-from-seed',
+    'https://guc3-spclient.spotify.com:443/pam-view-service/v1/page',
+    'https://guc3-spclient.spotify.com:443/playlist/37i9dQZF1EYkqdzj48dyYq',
+  ]) {
+    assert.equal(matches(uiUrl, 'reject-dict'), true, `expected reject-dict: ${uiUrl}`);
   }
 
   for (const normalUrl of [
@@ -48,12 +88,13 @@ test('Spotify URL rewrites block observed spclient ad endpoints without hitting 
     'https://guc3-spclient.spotify.com:443/remote-config-resolver/v3/configuration',
     'https://guc3-spclient.spotify.com:443/nebula/v1/configuration/attributes',
     'https://spclient.wg.spotify.com/browsita/v1/browse',
+    'https://spclient.wg.spotify.com/casita/v1/home/default',
     'https://guc3-spclient.spotify.com.evil.example/ads/v3/ads',
   ]) {
-    assert.equal(matchesAny(normalUrl), false, `expected normal URL not to match: ${normalUrl}`);
+    assert.equal(matches(normalUrl, 'reject-200'), false, `expected no reject-200: ${normalUrl}`);
+    assert.equal(matches(normalUrl, 'reject-dict'), false, `expected no reject-dict: ${normalUrl}`);
   }
 
-  // Existing module logic stays intact
   assert.match(module, /^AND,\(\(DOMAIN-SUFFIX,spotify\.com\),\(PROTOCOL,UDP\)\),REJECT$/m);
   assert.match(module, /^DOMAIN,aet\.spotify\.com,REJECT$/m);
   assert.match(module, /^\[Header Rewrite\]$/m);
@@ -61,74 +102,51 @@ test('Spotify URL rewrites block observed spclient ad endpoints without hitting 
   assert.match(module, /^\[Script\]$/m);
 });
 
-test('Spotify 9.2.6 config responses use the bundled handler for the observed routes', async () => {
+test('Spotify protobuf routes use the Loon proto script, including split config and attributes', async () => {
   const module = await readFile(resolve(rootDir, 'Spotify.Enhance.sgmodule'), 'utf8');
-  const script = module.split('\n').find(line => line.startsWith('spotify-proto-config ='));
-  const pattern = new RegExp(script.match(/pattern=([^,]+)/)[1]);
-  const scriptPath = script.match(/script-path=https:\/\/raw\.githubusercontent\.com\/inderiva\/sgmodule\/master\/(.+)$/)[1];
-  const code = await readFile(resolve(rootDir, scriptPath), 'utf8');
+  const proto = scriptLine(module, 'spotify-proto');
+  const config = scriptLine(module, 'spotify-proto-config');
+  assert.equal(proto.scriptPath, protoScript);
+  assert.equal(config.scriptPath, protoScript);
+
   const resolver = 'https://guc3-spclient.spotify.com:443/remote-config-resolver/v3/';
   const nebula = 'https://spclient.wg.spotify.com/nebula/v1/configuration/attributes';
-  for (const url of [resolver + 'configuration', resolver + 'unauth/configuration?x=1', nebula]) {
-    assert.ok(pattern.test(url));
+  assert.ok(proto.pattern.test('https://spclient.wg.spotify.com/bootstrap/v1/bootstrap'));
+  assert.ok(proto.pattern.test('https://guc3-spclient.spotify.com:443/user-customization-service/v1/customize?x=1'));
+  assert.ok(!proto.pattern.test(resolver + 'configuration'));
+
+  for (const url of [resolver + 'configuration', resolver + 'configuration?x=1', nebula]) {
+    assert.ok(config.pattern.test(url), url);
   }
-  for (const url of [nebula + '/extra', nebula.replace('.com/', '.com.example/'), resolver + 'other']) {
-    assert.ok(!pattern.test(url));
+  for (const url of [
+    nebula + '/extra',
+    nebula.replace('.com/', '.com.example/'),
+    resolver + 'other',
+    resolver + 'unauth/configuration',
+  ]) {
+    assert.ok(!config.pattern.test(url), url);
   }
 
-  function field(number, data) {
-    const bytes = Buffer.from(data);
-    assert.ok(bytes.length < 16384);
-    const size = bytes.length < 128 ? [bytes.length] : [(bytes.length & 127) | 128, bytes.length >> 7];
-    return Buffer.concat([Buffer.from([number * 8 + 2, ...size]), bytes]);
-  }
-  function assignment(name, value, scope = 'ios') {
-    const id = field(1, Buffer.concat([field(1, scope), field(2, name)]));
-    return field(3, Buffer.concat([id, field(3, value === undefined ? [] : [8, value])]));
-  }
-  function attribute(name, value) {
-    return field(1, Buffer.concat([field(1, name), field(2, [16, value])]));
-  }
-  function run(url, body, status = 200) {
-    const input = Uint8Array.from(body);
-    let output;
-    runInNewContext(code, {
-      Uint8Array, ArrayBuffer,
-      $request: { url }, $response: { status, body: input },
-      $done(result) { output = result.body; },
-    });
-    assert.deepEqual(Buffer.from(input), body);
-    return output && Buffer.from(output);
-  }
+  const headers = headerPatterns(module);
+  assert.equal(headers.length, 2);
+  assert.ok(headers.some((regex) => regex.test('https://spclient.wg.spotify.com/user-customization-service/v1/customize')));
+  assert.ok(headers.some((regex) => regex.test(resolver + 'configuration')));
+  assert.ok(headers.some((regex) => regex.test(nebula)));
+  assert.ok(!headers.some((regex) => regex.test(resolver + 'unauth/configuration')));
+});
 
-  const config = value => Buffer.concat([assignment('enable_display_ads', value), assignment('other', 1)]);
-  const authenticated = resolver + 'configuration';
-  const updated = run(authenticated, config(1));
-  assert.deepEqual(updated.subarray(0, config(0).length), config(0));
-  const defaults = updated.subarray(config(0).length);
-  const cta = assignment('is_promo_cta_enabled', undefined, 'ios-reinventfree-contextualupsellpremiumpromo-impl');
-  assert.ok(defaults.includes(cta));
-  assert.deepEqual(run(authenticated, field(1, config(1))), field(1, updated));
-  assert.equal(run(authenticated, updated), undefined);
-  assert.equal(run(authenticated, field(1, updated)), undefined);
-  assert.equal(run(authenticated, field(2, 'error')), undefined);
-  const existing = assignment('is_promo_cta_enabled', 1, 'ios-reinventfree-contextualupsellpremiumpromo-impl');
-  const merged = run(authenticated, Buffer.concat([config(0), existing]));
-  assert.ok(!merged.includes(cta));
-  assert.ok(merged.includes(assignment('is_promo_cta_enabled', 0, 'ios-reinventfree-contextualupsellpremiumpromo-impl')));
-  assert.ok(run(authenticated, assignment('is_promo_cta_enabled', 0, 'other-scope')).includes(cta));
-  assert.deepEqual(run(resolver + 'unauth/configuration', config(1)), config(0));
-  const promotions = value => Buffer.concat([
-    assignment('show_premium_upsell', value),
-    assignment('enable_promotions_on_home', value),
-    assignment('ad_on_app_open_enabled', value),
-    assignment('show_popup', 1),
-  ]);
-  assert.deepEqual(run(authenticated, promotions(1)), Buffer.concat([promotions(0), defaults]));
-  assert.equal(run(resolver + 'unauth/configuration', promotions(0)), undefined);
-  const attributes = value => Buffer.concat([attribute('ads', value), attribute('other', 1)]);
-  assert.deepEqual(run(nebula, attributes(1)), attributes(0));
-  assert.equal(run(nebula, attributes(0)), undefined);
-  assert.equal(run(nebula, attributes(1), 304), undefined);
-  assert.equal(run(nebula, Buffer.concat([attributes(1), Buffer.from([10, 4, 0])])), undefined);
+test('Spotify Home, Search and Scroll ads use the Loon response scripts', async () => {
+  const module = await readFile(resolve(rootDir, 'Spotify.Enhance.sgmodule'), 'utf8');
+  const search = scriptLine(module, 'spotify-search-ads');
+  const home = scriptLine(module, 'spotify-home-ads');
+  const scroll = scriptLine(module, 'spotify-scroll-ads');
+  assert.equal(search.scriptPath, loonScript('spot-NoSearchAd.js'));
+  assert.equal(home.scriptPath, loonScript('spot-NoHomeAd.js'));
+  assert.equal(scroll.scriptPath, loonScript('spot-NoScrollAd.js'));
+
+  assert.ok(search.pattern.test('https://spclient.wg.spotify.com/browsita/v1/browse'));
+  assert.ok(home.pattern.test('https://guc3-spclient.spotify.com:443/casita/v1/home/default'));
+  assert.ok(scroll.pattern.test('https://spclient.wg.spotify.com/scrollsita/v1/scroll/spotify'));
+  assert.ok(!home.pattern.test('https://spclient.wg.spotify.com/browsita/v1/browse'));
+  assert.ok(!search.pattern.test('https://spclient.wg.spotify.com/casita/v1/home/default'));
 });

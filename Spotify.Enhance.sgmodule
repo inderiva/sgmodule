@@ -1,8 +1,9 @@
 #!url=https://raw.githubusercontent.com/inderiva/sgmodule/master/Spotify.Enhance.sgmodule
 #!name=Spotify (iOS 15+)
-#!desc=Spotify 去广告与部分 Premium 功能；音质不支持 Very High
+#!desc=Spotify 去广告与部分 Premium 功能；音质不支持 Very High。启用后请重新登录。
 
 # Based on https://github.com/app2smile/rules/blob/master/module/spotify.module
+# Spotify behavior aligned with https://github.com/devchristian1337/loon-plugins
 # Force all Spotify APIs off QUIC so Shadowrocket can MITM them consistently.
 
 [Rule]
@@ -10,19 +11,26 @@ AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,UDP)),REJECT
 DOMAIN,aet.spotify.com,REJECT
 
 [URL Rewrite]
-^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/ads\/v\d+\/ads(?:\?|$) _ reject-200
-^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/ad-logic\/ _ reject-200
+^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/(?:ads\/|ad-logic\/|(?:[^?#]*\/)?ad-on-app-open|premium-marketing\/upsellOffer) _ reject-200
 ^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/podcast-ap4p\/leavebehinds\/ads(?:\?|$) _ reject-200
 ^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/sponsoredplaylist\/v\d+\/sponsored(?:\?|$) _ reject-200
+^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/gabo-receiver-service _ reject-200
+^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/pendragon _ reject-dict
+^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/watch-feed-entrypoints\/v\d\/discovery-from-seed _ reject-dict
+^https?:\/\/[\w-]+-spclient\.spotify\.com(?::443)?\/pam-view-service\/ _ reject-dict
+^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/.*37i9dQZF1EYkqdzj48dyYq _ reject-dict
 
 [Header Rewrite]
-http-request ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/user-customization-service\/v1\/customize$ header-del if-none-match
-http-request ^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/(?:remote-config-resolver\/v3\/(?:unauth\/)?configuration|nebula\/v1\/configuration\/attributes)(?:\?.*)?$ header-del if-none-match
+http-request ^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/user-customization-service\/v1\/customize(?:\?.*)?$ header-del if-none-match
+http-request ^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/(?:remote-config-resolver\/v\d+\/configuration|nebula\/v\d+\/configuration\/attributes)(?:\?.*)?$ header-del if-none-match
 
 [MITM]
 hostname = %APPEND% spclient.wg.spotify.com, *spclient.spotify.com
 
 [Script]
 spotify-json = type=http-request,pattern=^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/(artistview\/v1\/artist|album-entity-view\/v2\/album)\/,requires-body=0,script-path=https://raw.githubusercontent.com/app2smile/rules/master/js/spotify-json.js
-spotify-proto = type=http-response,pattern=^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/(bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize)(\?.*)?$,requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-proto-ev3.js,script-update-interval=0
-spotify-proto-config = type=http-response,pattern=^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/(?:remote-config-resolver\/v3\/(?:unauth\/)?configuration|nebula\/v1\/configuration\/attributes)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/inderiva/sgmodule/master/Script/Spotify/config.js
+spotify-search-ads = type=http-response,pattern=^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/browsita\/v.\/browse,requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-NoSearchAd.js,script-update-interval=0
+spotify-home-ads = type=http-response,pattern=^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/casita\/v.\/home\/,requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-NoHomeAd.js,script-update-interval=0
+spotify-scroll-ads = type=http-response,pattern=^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/scrollsita\/v.\/scroll\/spotify,requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-NoScrollAd.js,script-update-interval=0
+spotify-proto = type=http-response,pattern=^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/(?:bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-proto-ev3.js,script-update-interval=0
+spotify-proto-config = type=http-response,pattern=^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/(?:remote-config-resolver\/v\d+\/configuration|nebula\/v\d+\/configuration\/attributes)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-proto-ev3.js,script-update-interval=0
