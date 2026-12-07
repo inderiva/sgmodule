@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -58,4 +59,54 @@ test('Spotify URL rewrites block observed spclient ad endpoints without hitting 
   assert.match(module, /^\[Header Rewrite\]$/m);
   assert.match(module, /^\[MITM\]$/m);
   assert.match(module, /^\[Script\]$/m);
+});
+
+test('Spotify 9.2.6 config responses use the bundled handler for the observed routes', async () => {
+  const module = await readFile(resolve(rootDir, 'Spotify.Enhance.sgmodule'), 'utf8');
+  const script = module.split('\n').find(line => line.startsWith('spotify-proto-config ='));
+  const pattern = new RegExp(script.match(/pattern=([^,]+)/)[1]);
+  const scriptPath = script.match(/script-path=https:\/\/raw\.githubusercontent\.com\/inderiva\/sgmodule\/master\/(.+)$/)[1];
+  const code = await readFile(resolve(rootDir, scriptPath), 'utf8');
+  const resolver = 'https://guc3-spclient.spotify.com:443/remote-config-resolver/v3/';
+  const nebula = 'https://spclient.wg.spotify.com/nebula/v1/configuration/attributes';
+  for (const url of [resolver + 'configuration', resolver + 'unauth/configuration?x=1', nebula]) {
+    assert.ok(pattern.test(url));
+  }
+  for (const url of [nebula + '/extra', nebula.replace('.com/', '.com.example/'), resolver + 'other']) {
+    assert.ok(!pattern.test(url));
+  }
+
+  // Each fixture field is shorter than 128 bytes, so its length fits in one byte.
+  function field(number, data) {
+    const bytes = Buffer.from(data);
+    assert.ok(bytes.length < 128);
+    return Buffer.concat([Buffer.from([number * 8 + 2, bytes.length]), bytes]);
+  }
+  function assignment(name, value) {
+    const id = field(1, Buffer.concat([field(1, 'ios'), field(2, name)]));
+    return field(3, Buffer.concat([id, field(3, [8, value])]));
+  }
+  function attribute(name, value) {
+    return field(1, Buffer.concat([field(1, name), field(2, [16, value])]));
+  }
+  function run(url, body, status = 200) {
+    const input = Uint8Array.from(body);
+    let output;
+    runInNewContext(code, {
+      Uint8Array, ArrayBuffer,
+      $request: { url }, $response: { status, body: input },
+      $done(result) { output = result.body; },
+    });
+    assert.deepEqual(Buffer.from(input), body);
+    return output && Buffer.from(output);
+  }
+
+  const config = value => Buffer.concat([assignment('enable_display_ads', value), assignment('other', 1)]);
+  assert.deepEqual(run(resolver + 'configuration', field(1, config(1))), field(1, config(0)));
+  assert.deepEqual(run(resolver + 'unauth/configuration', config(1)), config(0));
+  const attributes = value => Buffer.concat([attribute('ads', value), attribute('other', 1)]);
+  assert.deepEqual(run(nebula, attributes(1)), attributes(0));
+  assert.equal(run(nebula, attributes(0)), undefined);
+  assert.equal(run(nebula, attributes(1), 304), undefined);
+  assert.equal(run(nebula, Buffer.concat([attributes(1), Buffer.from([10, 4, 0])])), undefined);
 });
