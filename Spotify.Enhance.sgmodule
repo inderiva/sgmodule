@@ -9,6 +9,12 @@
 AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,UDP)),REJECT
 DOMAIN,aet.spotify.com,REJECT
 
+[URL Rewrite]
+^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/ads\/v\d+\/ads(?:\?|$) _ reject-200
+^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/ad-logic\/ _ reject-200
+^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/podcast-ap4p\/leavebehinds\/ads(?:\?|$) _ reject-200
+^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/sponsoredplaylist\/v\d+\/sponsored(?:\?|$) _ reject-200
+
 [Header Rewrite]
 http-request ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/user-customization-service\/v1\/customize$ header-del if-none-match
 
