@@ -24,19 +24,32 @@ test('FanQieNovel keeps the narrowed ad and log rules', async () => {
 
   for (const rule of [
     'DOMAIN,log-api.pangolin-sdk-toutiao.com,REJECT',
+    'DOMAIN-WILDCARD,log-api.pangolin-sdk-toutiao*.com,REJECT',
     'DOMAIN,log0-applog-lf.fqnovel.com,REJECT',
+    'DOMAIN-WILDCARD,log*-applog-*.fqnovel.com,REJECT',
     'DOMAIN,ads3-normal-lf.zijieapi.com,REJECT',
     'DOMAIN,ads5-normal-lf.zijieapi.com,REJECT',
+    'DOMAIN-WILDCARD,ads*-normal*.zijieapi.com,REJECT',
+    'DOMAIN-WILDCARD,ads*-normal*.snssdk.com,REJECT',
+    'DOMAIN-WILDCARD,ads*-normal*.fqnovel.com,REJECT',
+    'DOMAIN-WILDCARD,p*-ad-sign.byteimg.com,REJECT',
     'DOMAIN,feedback-c.zijieapi.com,REJECT',
     'DOMAIN,mcs.zijieapi.com,REJECT',
     'DOMAIN,mon.toutiaocloud.com,REJECT',
     'DOMAIN,mon.zijieapi.com,REJECT',
     'DOMAIN,mon3-misc-lf.fqnovel.com,REJECT',
     'DOMAIN,mon11-misc-lf.fqnovel.com,REJECT',
+    'DOMAIN-WILDCARD,mon*-misc-*.fqnovel.com,REJECT',
     'DOMAIN,rtlog3-applog-lf.fqnovel.com,REJECT',
     'DOMAIN,rtlog5-applog-lf.fqnovel.com,REJECT',
+    'DOMAIN-WILDCARD,rtlog*-applog-*.fqnovel.com,REJECT',
     'DOMAIN,s2s.adjust.cn,REJECT',
     'DOMAIN,timon.zijieapi.com,REJECT',
+    'DOMAIN-WILDCARD,*default.ixigua.com,REJECT',
+    'DOMAIN,v6-novelapp.ixigua.com,REJECT',
+    'DOMAIN-WILDCARD,*novelapp.ixigua.com,REJECT',
+    'DOMAIN,v5-novelapp.fqnovelvod.com,REJECT',
+    'DOMAIN-WILDCARD,*-novelapp.fqnovelvod.com,REJECT',
     'DOMAIN,time.apple.com,DIRECT',
   ]) {
     assert.ok(lines.includes(rule), `missing ${rule}`);
@@ -44,6 +57,7 @@ test('FanQieNovel keeps the narrowed ad and log rules', async () => {
 
   for (const forbidden of [
     'DOMAIN-KEYWORD,zijieapi',
+    'DOMAIN-SUFFIX,bdcgslb.com,REJECT',
     'DOMAIN-SUFFIX,bytedance.com,REJECT',
     'DOMAIN-SUFFIX,douyin.com,REJECT',
     'DOMAIN-SUFFIX,ecombdapi.com,REJECT',
@@ -51,14 +65,18 @@ test('FanQieNovel keeps the narrowed ad and log rules', async () => {
     'DOMAIN-SUFFIX,fqnovel.com,REJECT',
     'DOMAIN-SUFFIX,snssdk.com,REJECT',
     'DOMAIN-SUFFIX,zijieapi.com,REJECT',
+    'DOMAIN,*default.ixigua.com,REJECT',
+    'DOMAIN,*novelapp.ixigua.com,REJECT',
+    'URL-REGEX,*-default.ixigua.com,REJECT',
   ]) {
-    assert.equal(module.includes(forbidden), false, `unexpected broad rule: ${forbidden}`);
+    assert.equal(module.includes(forbidden), false, `unexpected broad or invalid rule: ${forbidden}`);
   }
 
   for (const host of [
     'api5-normal-lf.fqnovel.com',
     'api5-normal-sinfonlinec.fqnovel.com',
     'is.snssdk.com',
+    'ma3-normal-hl.zijieapi.com',
     'mssdk3-normal-lf.zijieapi.com',
     'pitaya.bytedance.com',
     'tnc0-aliec2.zijieapi.com',
@@ -82,6 +100,7 @@ test('FanQieNovel forces Fanqie and ByteDance hosts off QUIC without blocking UD
 
   for (const suffix of [
     'fqnovel.com',
+    'fqnovelvod.com',
     'fanqienovel.com',
     'zijieapi.com',
     'snssdk.com',
@@ -102,6 +121,36 @@ test('FanQieNovel forces Fanqie and ByteDance hosts off QUIC without blocking UD
     'missing QUIC reject for webcast5-open-lf.douyin.com',
   );
   assert.equal(ruleLines.some((line) => line.includes('DEST-PORT,53')), false, 'must not include global UDP 53 rules');
+});
+
+test('FanQieNovel URL rewrite and URL-REGEX patterns are valid and cover Pangolin variants', async () => {
+  const module = await readFile(resolve(rootDir, 'FanQieNovel.sgmodule'), 'utf8');
+  const ruleSection = module.split('[Rule]')[1]?.split(/^\[/m)[0] ?? '';
+  const rewriteSection = module.split('[URL Rewrite]')[1]?.split(/^\[/m)[0] ?? '';
+
+  for (const line of ruleSection.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('URL-REGEX,'))) {
+    const pattern = line.slice('URL-REGEX,'.length, line.lastIndexOf(','));
+    assert.doesNotThrow(() => new RegExp(pattern), `invalid URL-REGEX: ${line}`);
+  }
+
+  const rewritePatterns = rewriteSection
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+    .map((l) => l.split(/\s+/)[0]);
+
+  const regexes = rewritePatterns.map((p) => {
+    assert.doesNotThrow(() => new RegExp(p), `invalid URL Rewrite regex: ${p}`);
+    return new RegExp(p);
+  });
+
+  for (const url of [
+    'https://api-access.pangolin-sdk-toutiao.com/api/ad/union/sdk/get_ads/',
+    'https://api-access.pangolin-sdk-toutiao1.com/api/ad/union/sdk/get_ads/',
+    'https://api-access.pangolin-sdk-toutiao-b.com/api/ad/union/sdk/stats/',
+  ]) {
+    assert.ok(regexes.some((re) => re.test(url)), `rewrite did not match: ${url}`);
+  }
 });
 
 test('FanQieNovel excludes the four MITM hosts that break verification', async () => {
