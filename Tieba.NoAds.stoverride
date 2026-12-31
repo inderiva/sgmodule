@@ -24,8 +24,18 @@ http:
       binary-mode: true
       max-size: 1048576
       timeout: 10
+    - match: '^https://tiebac\\.baidu\\.com/c/f/frs/page\\?cmd=301001&format=protobuf$'
+      name: tieba-strip-post-ads
+      type: response
+      require-body: true
+      binary-mode: true
+      max-size: 5242880
+      timeout: 10
 
 script-providers:
   tieba-strip-ad-list:
     url: https://raw.githubusercontent.com/inderiva/sgmodule/master/Script/Tieba/tieba.noads.js
+    interval: 86400
+  tieba-strip-post-ads:
+    url: https://raw.githubusercontent.com/inderiva/sgmodule/master/Script/Tieba/tieba.post.noads.js
     interval: 86400

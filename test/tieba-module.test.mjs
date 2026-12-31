@@ -32,6 +32,25 @@ async function runRequestScript(body, headers = {}) {
   return result;
 }
 
+async function runResponseScript(body, headers = {}) {
+  const source = await readFile(resolve(rootDir, 'Script/Tieba/tieba.post.noads.js'), 'utf8');
+  let result;
+  vm.runInNewContext(source, {
+    Uint8Array,
+    Math,
+    $response: { body: new Uint8Array(body), headers },
+    $done: (value) => {
+      result = value;
+    },
+  });
+  return result;
+}
+
+function encodeField(fieldNumber, payload) {
+  const tag = encodeVarint(fieldNumber * 8 + 2);
+  return Buffer.concat([tag, encodeVarint(payload.length), payload]);
+}
+
 test('Tieba Stash override targets the protobuf ad payload and ad SDK hosts', async () => {
   const override = await readFile(resolve(rootDir, 'Tieba.NoAds.stoverride'), 'utf8');
 
@@ -40,6 +59,10 @@ test('Tieba Stash override targets the protobuf ad payload and ad SDK hosts', as
   assert.match(override, /require-body: true/);
   assert.match(override, /name: tieba-strip-ad-list/);
   assert.match(override, /https:\/\/raw\.githubusercontent\.com\/inderiva\/sgmodule\/master\/Script\/Tieba\/tieba\.noads\.js/);
+  assert.match(override, /name: tieba-strip-post-ads/);
+  assert.match(override, /type: response/);
+  assert.match(override, /max-size: 5242880/);
+  assert.match(override, /https:\/\/raw\.githubusercontent\.com\/inderiva\/sgmodule\/master\/Script\/Tieba\/tieba\.post\.noads\.js/);
   for (const host of ['afd.baidu.com', 'entry-su1.ubixioe.com', 'e-u1.ubixioe.com', 'rpe.xdplt.com', 'clickdsp.meituan.com', 'impdsp.meituan.com']) {
     assert.match(override, new RegExp(`DOMAIN,${host.replaceAll('.', '\\.')},REJECT`));
   }
@@ -69,4 +92,21 @@ test('Tieba request script leaves requests without ad metadata unchanged', async
   const body = Buffer.from('ordinary protobuf request');
   const result = await runRequestScript(body);
   assert.equal(Object.keys(result).length, 0);
+});
+
+test('Tieba response script removes nested protobuf ad containers', async () => {
+  const adCard = encodeField(29, Buffer.from('ad_source_type'));
+  const adContainer = Buffer.concat([
+    encodeField(1, adCard),
+    encodeField(1, adCard),
+  ]);
+  const body = encodeField(2, encodeField(33, adContainer));
+  const result = await runResponseScript(body, { 'content-length': String(body.length) });
+
+  assert.ok(result?.body instanceof Uint8Array);
+  const output = Buffer.from(result.body);
+  assert.ok(output.length < body.length);
+  assert.equal(output.includes(Buffer.from('ad_source_type')), false);
+  assert.equal(output[0], 0x12);
+  assert.equal(result.headers, undefined);
 });
