@@ -27,6 +27,8 @@ test('FanQieNovel keeps the narrowed ad and log rules', async () => {
     'DOMAIN-WILDCARD,log-api.pangolin-sdk-toutiao*.com,REJECT',
     'DOMAIN,log0-applog-lf.fqnovel.com,REJECT',
     'DOMAIN-WILDCARD,log*-applog-*.fqnovel.com,REJECT',
+    'DOMAIN,ichannel.snssdk.com,REJECT',
+    'DOMAIN,vas.snssdk.com,REJECT',
     'DOMAIN,ads3-normal-lf.zijieapi.com,REJECT',
     'DOMAIN,ads5-normal-lf.zijieapi.com,REJECT',
     'DOMAIN-WILDCARD,ads*-normal*.zijieapi.com,REJECT',

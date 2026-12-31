@@ -1,0 +1,23 @@
+name: 'Reddit 自动翻译与去广告'
+desc: '强制 Reddit GraphQL 简体中文翻译，移除信息流和评论页推广内容'
+category: '去广告'
+icon: 'https://www.redditstatic.com/desktop2x/img/favicon/favicon-96x96.png'
+homepage: 'https://github.com/inderiva/sgmodule'
+
+rules:
+  # Reddit GraphQL 使用 QUIC 时无法进入 HTTP body-rewrite，强制回退 TCP。
+  - AND,((DOMAIN,gql.reddit.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN,gql-fed.reddit.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN,cf.gql-fed.reddit.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+
+http:
+  mitm:
+    - gql.reddit.com
+    - gql-fed.reddit.com
+    - cf.gql-fed.reddit.com
+
+  header-rewrite:
+    - '^https://(?:cf\.)?gql-fed\.reddit\.com/ request-replace x-reddit-translations enabled, seo, zh-hans'
+
+  body-rewrite:
+    - '^https://(?:cf\.)?gql-fed\.reddit\.com/ response-jq if (.data.postsInfoByIds? != null) then .data.postsInfoByIds |= map(select((.isCreatedFromAdsUi // false) != true)) else . end | if (.data.postInfoById.pdpCommentsAds? != null) then .data.postInfoById.pdpCommentsAds.adPosts = [] else . end | if (.data.postInfoById.commentForest? != null) then .data.postInfoById.commentForest.trees |= map(select(((.node.__typename // "") | test("(?i)(ad|promoted|sponsored)")) | not)) else . end'

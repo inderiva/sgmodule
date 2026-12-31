@@ -31,9 +31,9 @@
 
 ### 🌎 Reddit 自动翻译
 
-- **功能**：开启 Reddit App 官方简体中文翻译
-- **适用**：Shadowrocket
-- **安装**：[链接](Reddit.Translation.sgmodule?raw=true)
+- **功能**：开启 Reddit App 官方简体中文翻译，移除信息流和评论页推广内容
+- **适用**：Shadowrocket / Stash
+- **安装**：[Surge / Shadowrocket](Reddit.Translation.sgmodule?raw=true) / [Stash 覆写](Reddit.Translation.stoverride?raw=true)
 
 ---
 
