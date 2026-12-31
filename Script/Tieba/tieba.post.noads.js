@@ -2,6 +2,7 @@
   'use strict';
 
   const adMarker = toAscii('ad_source_type');
+  const adCommonMarker = toAscii('ad_common');
 
   function toAscii(value) {
     const output = new Uint8Array(value.length);
@@ -17,6 +18,10 @@
       return true;
     }
     return false;
+  }
+
+  function containsAdMarker(body) {
+    return includesBytes(body, adMarker) || includesBytes(body, adCommonMarker);
   }
 
   function readVarint(body, start, end) {
@@ -91,6 +96,13 @@
     return adCards > 0;
   }
 
+  function isAdField(body, item, depth) {
+    if (depth < 1 || item.wire !== 2) return false;
+    const tag = readVarint(body, item.tagStart, item.tagEnd);
+    if (!tag || ![1, 3, 4, 33].includes(Math.floor(tag.value / 8))) return false;
+    return containsAdMarker(body.subarray(item.contentStart, item.contentEnd));
+  }
+
   function transformMessage(body, start, end, depth) {
     if (depth > 8) return null;
     const fields = parseMessage(body, start, end);
@@ -107,6 +119,10 @@
         continue;
       }
       const content = body.subarray(item.contentStart, item.contentEnd);
+      if (isAdField(body, item, depth)) {
+        changed = true;
+        continue;
+      }
       const childFields = parseMessage(body, item.contentStart, item.contentEnd);
       if (isAdContainer(body, childFields)) {
         chunks.push(tagBytes, new Uint8Array([0]));

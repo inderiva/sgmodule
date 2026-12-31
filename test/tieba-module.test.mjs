@@ -63,6 +63,10 @@ test('Tieba Stash override targets the protobuf ad payload and ad SDK hosts', as
   assert.match(override, /type: response/);
   assert.match(override, /max-size: 5242880/);
   assert.match(override, /https:\/\/raw\.githubusercontent\.com\/inderiva\/sgmodule\/master\/Script\/Tieba\/tieba\.post\.noads\.js/);
+  assert.match(override, /getFeedAd/);
+  assert.match(override, /adBid/);
+  assert.match(override, /cmd=309754/);
+  assert.match(override, /cmd=309757/);
   for (const host of ['afd.baidu.com', 'entry-su1.ubixioe.com', 'e-u1.ubixioe.com', 'rpe.xdplt.com', 'clickdsp.meituan.com', 'impdsp.meituan.com']) {
     assert.match(override, new RegExp(`DOMAIN,${host.replaceAll('.', '\\.')},REJECT`));
   }
@@ -109,4 +113,24 @@ test('Tieba response script removes nested protobuf ad containers', async () => 
   assert.equal(output.includes(Buffer.from('ad_source_type')), false);
   assert.equal(output[0], 0x12);
   assert.equal(result.headers, undefined);
+});
+
+test('Tieba response script removes feed and bid ad messages', async () => {
+  const feedAd = encodeField(2, Buffer.concat([
+    encodeField(3, encodeField(30, Buffer.from('ad_common'))),
+    encodeField(4, encodeField(30, Buffer.from('ad_common'))),
+  ]));
+  const feedResult = await runResponseScript(feedAd);
+  assert.ok(feedResult?.body instanceof Uint8Array);
+  assert.equal(Buffer.from(feedResult.body).includes(Buffer.from('ad_common')), false);
+
+  const bidAd = encodeField(2, Buffer.concat([
+    encodeField(1, encodeField(29, Buffer.from('ad_source_type'))),
+    encodeField(3, Buffer.from('metadata')),
+  ]));
+  const bidResult = await runResponseScript(bidAd);
+  assert.ok(bidResult?.body instanceof Uint8Array);
+  const bidOutput = Buffer.from(bidResult.body);
+  assert.equal(bidOutput.includes(Buffer.from('ad_source_type')), false);
+  assert.equal(bidOutput.includes(Buffer.from('metadata')), true);
 });
