@@ -1,0 +1,106 @@
+name: '番茄小说 @zqzess'
+desc: '番茄小说广告屏蔽（精确规则版，禁用番茄/字节 QUIC）'
+category: '去广告'
+icon: 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Advertising.png'
+homepage: 'https://github.com/inderiva/sgmodule'
+
+# Native Stash override aligned with FanQieNovel.sgmodule
+
+rules:
+  - DOMAIN,p6-ad-sign.byteimg.com,REJECT
+  - DOMAIN,p9-ad-sign.byteimg.com,REJECT
+  - DOMAIN-WILDCARD,p*-ad-sign.byteimg.com,REJECT
+  - DOMAIN,i.snssdk.com,REJECT
+  - DOMAIN,i-lq.snssdk.com,REJECT
+  - DOMAIN,dig.bdurl.net,REJECT
+  - DOMAIN,activity-ag.awemeughun.com,REJECT
+  - DOMAIN,mcs.snssdk.com,REJECT
+  - DOMAIN,tnc3-alisc1.snssdk.com,REJECT
+  - DOMAIN,security-lq.snssdk.com,REJECT
+  - DOMAIN,tnc3-aliec2.snssdk.com,REJECT
+  - DOMAIN,ads3-normal-lf.zijieapi.com,REJECT
+  - DOMAIN,ads5-normal-lf.zijieapi.com,REJECT
+  - DOMAIN-WILDCARD,ads*-normal*.zijieapi.com,REJECT
+  - DOMAIN-WILDCARD,ads*-normal*.snssdk.com,REJECT
+  - DOMAIN-WILDCARD,ads*-normal*.fqnovel.com,REJECT
+  - DOMAIN,feedback-c.zijieapi.com,REJECT
+  - DOMAIN,log-api.pangolin-sdk-toutiao.com,REJECT
+  - DOMAIN-WILDCARD,log-api.pangolin-sdk-toutiao*.com,REJECT
+  - DOMAIN,log0-applog-lf.fqnovel.com,REJECT
+  - DOMAIN-WILDCARD,log*-applog-*.fqnovel.com,REJECT
+  - DOMAIN,mcs.zijieapi.com,REJECT
+  - DOMAIN,mon.toutiaocloud.com,REJECT
+  - DOMAIN,mon.zijieapi.com,REJECT
+  - DOMAIN,mon3-misc-lf.fqnovel.com,REJECT
+  - DOMAIN,mon11-misc-lf.fqnovel.com,REJECT
+  - DOMAIN-WILDCARD,mon*-misc-*.fqnovel.com,REJECT
+  - DOMAIN,rtlog3-applog-lf.fqnovel.com,REJECT
+  - DOMAIN,rtlog5-applog-lf.fqnovel.com,REJECT
+  - DOMAIN-WILDCARD,rtlog*-applog-*.fqnovel.com,REJECT
+  - DOMAIN,s2s.adjust.cn,REJECT
+  - DOMAIN,timon.zijieapi.com,REJECT
+  - DOMAIN,msync-im1-vip6-std.easemob.com,REJECT
+  - DOMAIN,apd-pcdnwxlogin.teg.tencent-cloud.net,REJECT
+  - DOMAIN,api.iegadp.qq.com,REJECT
+  - DOMAIN,sf3-ttcdn-tos.pstatp.com,REJECT
+  - DOMAIN-SUFFIX,pglstatp-toutiao.com,REJECT
+  - DOMAIN-WILDCARD,*default.ixigua.com,REJECT
+  - DOMAIN,v6-novelapp.ixigua.com,REJECT
+  - DOMAIN-WILDCARD,*novelapp.ixigua.com,REJECT
+  - DOMAIN,v5-novelapp.fqnovelvod.com,REJECT
+  - DOMAIN-WILDCARD,*-novelapp.fqnovelvod.com,REJECT
+  - DOMAIN-SUFFIX,byteorge.com,REJECT
+  - DOMAIN-SUFFIX,bytegoofy.com,REJECT
+  - DOMAIN,time.apple.com,DIRECT
+  - IP-CIDR,49.71.37.101/32,REJECT,no-resolve
+  - IP-CIDR,117.71.105.23/32,REJECT,no-resolve
+  - IP-CIDR,218.94.207.205/32,REJECT,no-resolve
+  - IP-CIDR,117.92.229.188/32,REJECT,no-resolve
+  - IP-CIDR,101.36.166.16/32,REJECT,no-resolve
+  - IP-CIDR,180.96.2.114/32,REJECT,no-resolve
+
+  # 强制番茄小说与字节系域名禁用 QUIC（UDP 443 -> 回退 TCP/HTTPS）
+  - AND,((DOMAIN-SUFFIX,fqnovel.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN-SUFFIX,fqnovelvod.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN-SUFFIX,fanqienovel.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN-SUFFIX,zijieapi.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN-SUFFIX,snssdk.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN-SUFFIX,bytedance.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN-SUFFIX,bdurl.net),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN-SUFFIX,byteimg.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN-SUFFIX,pstatp.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN-SUFFIX,pangolin-sdk-toutiao.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN-SUFFIX,pglstatp-toutiao.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN,webcast5-open-lf.douyin.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+
+http:
+  mitm:
+    - '*.pangolin-sdk-toutiao'
+    - '*.pangolin-sdk-toutiao.*'
+    - '*.pangolin-sdk-toutiao*.com'
+    - '*.pstatp.com'
+    - '*.pstatp.com.*'
+    - '*.pglstatp-toutiao.com.*'
+    - '*.pglstatp-toutiao.com'
+    - gurd.snssdk.com
+    - 'gurd.snssdk.com.*'
+    - '*default.ixigua.com'
+    - '-log-api.pangolin-sdk-toutiao.com'
+    - '-guide-acs.m.taobao.com'
+    - '-tnc0-alisc1.zijieapi.com'
+    - '-tnc0-aliec2.zijieapi.com'
+
+  url-rewrite:
+    - '^http:\/\/.+\.byteimg\.com\/ad-app-package - reject'
+    - '^http:\/\/.+\.byteimg\.com\/web\.business\.image - reject'
+    - '^https?:\/\/.+\.pangolin-sdk-toutiao[^\/]*\.com\/api\/ad\/union\/sdk\/(get_ads|stats|settings)\/ - reject'
+    - '^https?:\/\/.+\.pglstatp-toutiao\.com\/.+\/toutiao\.mp4 - reject'
+    - '^https?:\/\/.+\.(pglstatp-toutiao|pstatp)\.com\/(obj|img)\/(ad-app-package|ad)\/.+ - reject'
+    - '^https?:\/\/.+\.(pglstatp-toutiao|pstatp)\.com\/(obj|img)\/web\.business\.image\/.+ - reject'
+    - '^https?:\/\/.+\.(pglstatp-toutiao|pstatp)\.com\/obj\/ad-pattern\/renderer - reject'
+    - '^https?:\/\/gurd\.snssdk\.com\/src\/server\/v3\/package - reject'
+    - '^https?:\/\/.+\.byteimg.com/tos-cn-i-1yzifmftcy\/(.+)-jpeg\.jpeg - reject'
+    - '^https?:\/\/.+\.pstatp\.com\/obj\/mosaic-legacy\/.+\?from\=ad - reject'
+    - '^https?:\/\/.+\.pstatp\.com\/bytecom\/resource\/track_log\/src\/.+ - reject'
+    - '^https?:\/\/.+\.snssdk\.com\/video\/play\/1\/toutiao\/.+\/mp4 - reject'
+    - '^https?:\/\/.+\.snssdk\.com\/api\/ad\/.+ - reject'

@@ -57,4 +57,4 @@
 
 - **功能**：广告屏蔽、日志与归因拦截、禁用番茄/字节 QUIC、MITM 排除（不影响抖音直播与电商）
 - **适用**：番茄小说（启用或更新后需强杀 App 重进）
-- **安装**：[链接](FanQieNovel.sgmodule?raw=true)
+- **安装**：[Surge / Shadowrocket](FanQieNovel.sgmodule?raw=true) / [Stash 覆写](FanQieNovel.stoverride?raw=true)

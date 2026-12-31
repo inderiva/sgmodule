@@ -167,3 +167,43 @@ test('FanQieNovel excludes the four MITM hosts that break verification', async (
     assert.ok(mitm.includes(excluded), `missing MITM exclusion: ${excluded}`);
   }
 });
+
+test('Stash FanQieNovel override stays aligned with the Surge module', async () => {
+  const sgmodule = await readFile(resolve(rootDir, 'FanQieNovel.sgmodule'), 'utf8');
+  const stoverride = await readFile(resolve(rootDir, 'FanQieNovel.stoverride'), 'utf8');
+
+  assert.doesNotMatch(stoverride, /PROTOCOL,UDP|DEST-PORT/);
+
+  const sgRuleSection = sgmodule.split('[Rule]')[1]?.split(/^\[/m)[0] ?? '';
+  const sgRules = sgRuleSection.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+
+  for (const line of sgRules) {
+    if (line.startsWith('URL-REGEX,')) {
+      const pattern = line.slice('URL-REGEX,'.length, line.lastIndexOf(','));
+      assert.ok(stoverride.includes(`'${pattern} - reject'`), `missing url-rewrite for ${line}`);
+    } else if (line.startsWith('AND,')) {
+      const stashRule = line.replaceAll('(PROTOCOL,UDP)', '(NETWORK,UDP)').replaceAll('(DEST-PORT,', '(DST-PORT,');
+      assert.ok(stoverride.includes(`- ${stashRule}`), `missing Stash AND rule: ${stashRule}`);
+    } else {
+      assert.ok(stoverride.includes(`- ${line}`), `missing Stash rule: ${line}`);
+    }
+  }
+
+  const sgRewrites = (sgmodule.split('[URL Rewrite]')[1]?.split(/^\[/m)[0] ?? '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'));
+  for (const line of sgRewrites) {
+    const [pattern, action] = line.split(/\s+_\s+/);
+    assert.ok(stoverride.includes(`'${pattern} - ${action}'`), `missing Stash url-rewrite: ${pattern} - ${action}`);
+  }
+
+  const mitmLine = sgmodule.split('\n').find((line) => line.startsWith('hostname = %APPEND%'));
+  const mitmHosts = mitmLine.slice('hostname = %APPEND%'.length).split(',').map((h) => h.trim()).filter(Boolean);
+  for (const host of mitmHosts) {
+    assert.ok(
+      stoverride.includes(`- ${host}`) || stoverride.includes(`- '${host}'`),
+      `missing Stash MITM host: ${host}`,
+    );
+  }
+});
