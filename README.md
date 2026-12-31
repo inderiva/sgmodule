@@ -37,6 +37,14 @@
 
 ---
 
+### 🧹 贴吧去广告
+
+- **功能**：移除贴吧信息流中的外部广告卡片，拦截广告 SDK 和推广跟踪
+- **适用**：Stash（启用后重新打开贴吧）
+- **安装**：[Stash 覆写](Tieba.NoAds.stoverride?raw=true)
+
+---
+
 ### 🌐 Aliyun DoH JSON API
 
 - **功能**：适配阿里 DoH JSON API 鉴权

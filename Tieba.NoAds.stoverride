@@ -1,0 +1,31 @@
+name: '贴吧去广告'
+desc: '移除贴吧信息流中的外部广告卡片，拦截广告 SDK 和推广跟踪'
+category: '去广告'
+icon: 'https://tieba.baidu.com/favicon.ico'
+homepage: 'https://github.com/inderiva/sgmodule'
+
+rules:
+  - DOMAIN,afd.baidu.com,REJECT
+  - DOMAIN,entry-su1.ubixioe.com,REJECT
+  - DOMAIN,e-u1.ubixioe.com,REJECT
+  - DOMAIN,rpe.xdplt.com,REJECT
+  - DOMAIN,clickdsp.meituan.com,REJECT
+  - DOMAIN,impdsp.meituan.com,REJECT
+  - AND,((DOMAIN,tiebac.baidu.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+
+http:
+  mitm:
+    - tiebac.baidu.com
+  script:
+    - match: '^https://tiebac\\.baidu\\.com/c/f/frs/page\\?cmd=301001&format=protobuf$'
+      name: tieba-strip-ad-list
+      type: request
+      require-body: true
+      binary-mode: true
+      max-size: 1048576
+      timeout: 10
+
+script-providers:
+  tieba-strip-ad-list:
+    url: https://raw.githubusercontent.com/inderiva/sgmodule/master/Script/Tieba/tieba.noads.js
+    interval: 86400
