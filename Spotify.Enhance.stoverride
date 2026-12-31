@@ -1,0 +1,92 @@
+name: 'Spotify (iOS 15+)'
+desc: 'Spotify 去广告与部分 Premium 功能；音质不支持 Very High。启用后请重新登录。'
+category: 'Spotify'
+icon: 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Spotify.png'
+homepage: 'https://github.com/inderiva/sgmodule'
+
+# Native Stash override aligned with Spotify.Enhance.sgmodule
+# Based on https://github.com/app2smile/rules/blob/master/module/spotify.module
+# Spotify behavior aligned with https://github.com/devchristian1337/loon-plugins
+
+rules:
+  # Force all Spotify APIs off QUIC so Stash can MITM them consistently.
+  - AND,((DOMAIN-SUFFIX,spotify.com),(NETWORK,UDP)),REJECT
+  - DOMAIN,aet.spotify.com,REJECT
+
+http:
+  mitm:
+    - spclient.wg.spotify.com
+    - '*spclient.spotify.com'
+
+  url-rewrite:
+    - '^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/(?:ads\/|ad-logic\/|(?:[^?#]*\/)?ad-on-app-open|premium-marketing\/upsellOffer) - reject-200'
+    - '^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/podcast-ap4p\/leavebehinds\/ads(?:\?|$) - reject-200'
+    - '^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/sponsoredplaylist\/v\d+\/sponsored(?:\?|$) - reject-200'
+    - '^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/gabo-receiver-service - reject-200'
+    - '^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/pendragon - reject-dict'
+    - '^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/watch-feed-entrypoints\/v\d\/discovery-from-seed - reject-dict'
+    - '^https?:\/\/[\w-]+-spclient\.spotify\.com(?::443)?\/pam-view-service\/ - reject-dict'
+    - '^https?:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/.*37i9dQZF1EYkqdzj48dyYq - reject-dict'
+
+  header-rewrite:
+    - '^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/user-customization-service\/v1\/customize(?:\?.*)?$ request-del if-none-match'
+    - '^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/(?:remote-config-resolver\/v\d+\/configuration|nebula\/v\d+\/configuration\/attributes)(?:\?.*)?$ request-del if-none-match'
+
+  script:
+    - match: '^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/(artistview\/v1\/artist|album-entity-view\/v2\/album)\/'
+      name: spotify-json
+      type: request
+      require-body: false
+      timeout: 10
+    - match: '^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/browsita\/v.\/browse'
+      name: spotify-search-ads
+      type: response
+      require-body: true
+      binary-mode: true
+      max-size: 5242880
+      timeout: 10
+    - match: '^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/casita\/v.\/home\/'
+      name: spotify-home-ads
+      type: response
+      require-body: true
+      binary-mode: true
+      max-size: 5242880
+      timeout: 10
+    - match: '^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/scrollsita\/v.\/scroll\/spotify'
+      name: spotify-scroll-ads
+      type: response
+      require-body: true
+      binary-mode: true
+      max-size: 5242880
+      timeout: 10
+    - match: '^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/(?:bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize)(?:\?.*)?$'
+      name: spotify-proto
+      type: response
+      require-body: true
+      binary-mode: true
+      max-size: 5242880
+      timeout: 10
+    - match: '^https:\/\/(?:spclient\.wg|(?:[\w-]+-)?spclient)\.spotify\.com(?::443)?\/(?:remote-config-resolver\/v\d+\/configuration|nebula\/v\d+\/configuration\/attributes)(?:\?.*)?$'
+      name: spotify-proto
+      type: response
+      require-body: true
+      binary-mode: true
+      max-size: 5242880
+      timeout: 10
+
+script-providers:
+  spotify-json:
+    url: https://raw.githubusercontent.com/app2smile/rules/master/js/spotify-json.js
+    interval: 86400
+  spotify-search-ads:
+    url: https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-NoSearchAd.js
+    interval: 86400
+  spotify-home-ads:
+    url: https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-NoHomeAd.js
+    interval: 86400
+  spotify-scroll-ads:
+    url: https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-NoScrollAd.js
+    interval: 86400
+  spotify-proto:
+    url: https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-proto-ev3.js
+    interval: 86400

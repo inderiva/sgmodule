@@ -150,3 +150,51 @@ test('Spotify Home, Search and Scroll ads use the Loon response scripts', async 
   assert.ok(!home.pattern.test('https://spclient.wg.spotify.com/browsita/v1/browse'));
   assert.ok(!search.pattern.test('https://spclient.wg.spotify.com/casita/v1/home/default'));
 });
+
+test('Stash Spotify override stays aligned with the Surge module', async () => {
+  const sgmodule = await readFile(resolve(rootDir, 'Spotify.Enhance.sgmodule'), 'utf8');
+  const stoverride = await readFile(resolve(rootDir, 'Spotify.Enhance.stoverride'), 'utf8');
+
+  assert.match(stoverride, /^\s*-\s*AND,\(\(DOMAIN-SUFFIX,spotify\.com\),\(NETWORK,UDP\)\),REJECT$/m);
+  assert.doesNotMatch(stoverride, /PROTOCOL,UDP/);
+  assert.match(stoverride, /^\s*-\s*DOMAIN,aet\.spotify\.com,REJECT$/m);
+  assert.match(stoverride, /^\s*-\s*spclient\.wg\.spotify\.com$/m);
+  assert.match(stoverride, /^\s*-\s*'\*spclient\.spotify\.com'$/m);
+
+  const sgRewrites = parseRewrites(sgmodule);
+  for (const { pattern, action } of sgRewrites) {
+    assert.ok(
+      stoverride.includes(`'${pattern} - ${action}'`),
+      `missing Stash url-rewrite: ${pattern} - ${action}`
+    );
+  }
+
+  const sgHeaders = sgmodule
+    .split('[Header Rewrite]')[1]
+    .split(/^\[/m)[0]
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('http-request '));
+  for (const line of sgHeaders) {
+    const [, pattern, , header] = line.split(/\s+/);
+    assert.ok(
+      stoverride.includes(`'${pattern} request-del ${header}'`),
+      `missing Stash header-rewrite: ${pattern} request-del ${header}`
+    );
+  }
+
+  const expectedScripts = [
+    ['spotify-json', 'https://raw.githubusercontent.com/app2smile/rules/master/js/spotify-json.js'],
+    ['spotify-search-ads', loonScript('spot-NoSearchAd.js')],
+    ['spotify-home-ads', loonScript('spot-NoHomeAd.js')],
+    ['spotify-scroll-ads', loonScript('spot-NoScrollAd.js')],
+    ['spotify-proto', protoScript],
+  ];
+  for (const [name, url] of expectedScripts) {
+    assert.match(stoverride, new RegExp(`^  ${name}:\\n    url: ${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
+    assert.match(stoverride, new RegExp(`^\\s+name: ${name}$`, 'm'));
+  }
+  assert.equal((stoverride.match(/^\s+binary-mode: true$/gm) ?? []).length, 5);
+  assert.equal((stoverride.match(/^\s+max-size: 5242880$/gm) ?? []).length, 5);
+  assert.doesNotMatch(stoverride, /^\s+max-size:\s*0$/m);
+});
