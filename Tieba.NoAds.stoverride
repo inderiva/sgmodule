@@ -17,14 +17,14 @@ http:
   mitm:
     - tiebac.baidu.com
   script:
-    - match: '^https://tiebac\\.baidu\\.com/c/f/frs/page\\?cmd=301001&format=protobuf$'
+    - match: '^https://tiebac\.baidu\.com/c/f/frs/page\?cmd=301001&format=protobuf$'
       name: tieba-strip-ad-list
       type: request
       require-body: true
       binary-mode: true
       max-size: 1048576
       timeout: 10
-    - match: '^https://tiebac\\.baidu\\.com/(?:c/f/frs/page\\?cmd=301001|c/f/pb/(?:firstPage|page)\\?cmd=309751|c/f/ad/getFeedAd\\?cmd=309754|c/b/ad/adBid\\?cmd=309757)&format=protobuf$'
+    - match: '^https://tiebac\.baidu\.com/(?:c/f/frs/page\?cmd=301001|c/f/pb/(?:firstPage|page)\?cmd=309751|c/f/ad/getFeedAd\?cmd=309754|c/b/ad/adBid\?cmd=309757)&format=protobuf$'
       name: tieba-strip-post-ads
       type: response
       require-body: true

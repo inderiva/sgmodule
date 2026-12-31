@@ -70,8 +70,20 @@ test('Tieba Stash override targets the protobuf ad payload and ad SDK hosts', as
   for (const host of ['afd.baidu.com', 'entry-su1.ubixioe.com', 'e-u1.ubixioe.com', 'rpe.xdplt.com', 'clickdsp.meituan.com', 'impdsp.meituan.com']) {
     assert.match(override, new RegExp(`DOMAIN,${host.replaceAll('.', '\\.')},REJECT`));
   }
-  const pattern = override.match(/match: '([^']+)'/)[1];
-  assert.doesNotThrow(() => new RegExp(pattern));
+  const patterns = [...override.matchAll(/match: '([^']+)'/g)].map((match) => match[1]);
+  assert.equal(patterns.length, 2);
+  const requestPattern = new RegExp(patterns[0]);
+  const responsePattern = new RegExp(patterns[1]);
+  assert.equal(requestPattern.test('https://tiebac.baidu.com/c/f/frs/page?cmd=301001&format=protobuf'), true);
+  for (const url of [
+    'https://tiebac.baidu.com/c/f/frs/page?cmd=301001&format=protobuf',
+    'https://tiebac.baidu.com/c/f/pb/firstPage?cmd=309751&format=protobuf',
+    'https://tiebac.baidu.com/c/f/pb/page?cmd=309751&format=protobuf',
+    'https://tiebac.baidu.com/c/f/ad/getFeedAd?cmd=309754&format=protobuf',
+    'https://tiebac.baidu.com/c/b/ad/adBid?cmd=309757&format=protobuf',
+  ]) {
+    assert.equal(responsePattern.test(url), true, url);
+  }
 });
 
 test('Tieba request script replaces the protobuf ad list with an empty list', async () => {
