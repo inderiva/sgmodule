@@ -1,0 +1,9 @@
+name: '抖音网络稳定'
+desc: '让抖音图片与视频 CDN 的 UDP 443 回落到 TCP，减少图片偶发加载失败'
+category: '网络优化'
+icon: 'https://www.douyin.com/favicon.ico'
+homepage: 'https://github.com/inderiva/sgmodule'
+
+rules:
+  - AND,((DOMAIN-SUFFIX,douyinpic.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN-SUFFIX,douyinvod.com),(NETWORK,UDP),(DST-PORT,443)),REJECT

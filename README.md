@@ -45,6 +45,14 @@
 
 ---
 
+### 📶 抖音网络稳定
+
+- **功能**：让抖音图片和视频 CDN 的 UDP 443 回落到 TCP，减少图片偶发加载失败
+- **适用**：Stash
+- **安装**：[Stash 覆写](Douyin.Network.stoverride?raw=true)
+
+---
+
 ### 🌐 Aliyun DoH JSON API
 
 - **功能**：适配阿里 DoH JSON API 鉴权
