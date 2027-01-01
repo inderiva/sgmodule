@@ -16,21 +16,22 @@ function hasBalancedParens(line) {
   return depth === 0;
 }
 
-test('FanQieNovel keeps the narrowed ad and log rules', async () => {
+function wildcardToRegExp(pattern) {
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '[^.]*');
+  return new RegExp(`^${escaped}$`);
+}
+
+test('FanQieNovel keeps the narrowed ad and log rules without redundant entries', async () => {
   const module = await readFile(resolve(rootDir, 'FanQieNovel.sgmodule'), 'utf8');
   const lines = module.split('\n').map((line) => line.trim());
 
   assert.match(module, /^#!url=https:\/\/raw\.githubusercontent\.com\/inderiva\/sgmodule\/master\/FanQieNovel\.sgmodule$/m);
 
   for (const rule of [
-    'DOMAIN,log-api.pangolin-sdk-toutiao.com,REJECT',
     'DOMAIN-WILDCARD,log-api.pangolin-sdk-toutiao*.com,REJECT',
-    'DOMAIN,log0-applog-lf.fqnovel.com,REJECT',
     'DOMAIN-WILDCARD,log*-applog-*.fqnovel.com,REJECT',
     'DOMAIN,ichannel.snssdk.com,REJECT',
     'DOMAIN,vas.snssdk.com,REJECT',
-    'DOMAIN,ads3-normal-lf.zijieapi.com,REJECT',
-    'DOMAIN,ads5-normal-lf.zijieapi.com,REJECT',
     'DOMAIN-WILDCARD,ads*-normal*.zijieapi.com,REJECT',
     'DOMAIN-WILDCARD,ads*-normal*.snssdk.com,REJECT',
     'DOMAIN-WILDCARD,ads*-normal*.fqnovel.com,REJECT',
@@ -39,22 +40,47 @@ test('FanQieNovel keeps the narrowed ad and log rules', async () => {
     'DOMAIN,mcs.zijieapi.com,REJECT',
     'DOMAIN,mon.toutiaocloud.com,REJECT',
     'DOMAIN,mon.zijieapi.com,REJECT',
-    'DOMAIN,mon3-misc-lf.fqnovel.com,REJECT',
-    'DOMAIN,mon11-misc-lf.fqnovel.com,REJECT',
     'DOMAIN-WILDCARD,mon*-misc-*.fqnovel.com,REJECT',
-    'DOMAIN,rtlog3-applog-lf.fqnovel.com,REJECT',
-    'DOMAIN,rtlog5-applog-lf.fqnovel.com,REJECT',
     'DOMAIN-WILDCARD,rtlog*-applog-*.fqnovel.com,REJECT',
     'DOMAIN,s2s.adjust.cn,REJECT',
     'DOMAIN,timon.zijieapi.com,REJECT',
     'DOMAIN-WILDCARD,*default.ixigua.com,REJECT',
-    'DOMAIN,v6-novelapp.ixigua.com,REJECT',
     'DOMAIN-WILDCARD,*novelapp.ixigua.com,REJECT',
-    'DOMAIN,v5-novelapp.fqnovelvod.com,REJECT',
     'DOMAIN-WILDCARD,*-novelapp.fqnovelvod.com,REJECT',
     'DOMAIN,time.apple.com,DIRECT',
   ]) {
     assert.ok(lines.includes(rule), `missing ${rule}`);
+  }
+
+  const wildcardMatchers = lines
+    .filter((line) => line.startsWith('DOMAIN-WILDCARD,') && line.endsWith(',REJECT'))
+    .map((line) => wildcardToRegExp(line.slice('DOMAIN-WILDCARD,'.length, -',REJECT'.length)));
+
+  for (const host of [
+    'p6-ad-sign.byteimg.com',
+    'p9-ad-sign.byteimg.com',
+    'ads3-normal-lf.zijieapi.com',
+    'ads5-normal-lf.zijieapi.com',
+    'log-api.pangolin-sdk-toutiao.com',
+    'log0-applog-lf.fqnovel.com',
+    'mon3-misc-lf.fqnovel.com',
+    'mon11-misc-lf.fqnovel.com',
+    'rtlog3-applog-lf.fqnovel.com',
+    'rtlog5-applog-lf.fqnovel.com',
+    'v6-novelapp.ixigua.com',
+    'v5-novelapp.fqnovelvod.com',
+  ]) {
+    assert.ok(wildcardMatchers.some((re) => re.test(host)), `wildcard rules must still cover: ${host}`);
+    assert.equal(lines.includes(`DOMAIN,${host},REJECT`), false, `redundant exact rule covered by wildcard: ${host}`);
+  }
+
+  for (const adsSetHost of [
+    'i.snssdk.com',
+    'dig.bdurl.net',
+    'mcs.snssdk.com',
+    'sf3-ttcdn-tos.pstatp.com',
+  ]) {
+    assert.equal(lines.includes(`DOMAIN,${adsSetHost},REJECT`), false, `redundant rule already in geosite-category-ads-all: ${adsSetHost}`);
   }
 
   for (const forbidden of [
@@ -111,13 +137,17 @@ test('FanQieNovel forces Fanqie and ByteDance hosts off QUIC without blocking UD
     'byteimg.com',
     'pstatp.com',
     'pangolin-sdk-toutiao.com',
-    'pglstatp-toutiao.com',
   ]) {
     assert.ok(
       ruleLines.includes(`AND,((DOMAIN-SUFFIX,${suffix}),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT`),
       `missing QUIC reject for suffix: ${suffix}`,
     );
   }
+  assert.equal(
+    ruleLines.some((line) => line.includes('(DOMAIN-SUFFIX,pglstatp-toutiao.com),(PROTOCOL,UDP)')),
+    false,
+    'must not keep dead UDP rule shadowed by DOMAIN-SUFFIX,pglstatp-toutiao.com,REJECT',
+  );
   assert.ok(
     ruleLines.includes('AND,((DOMAIN,webcast5-open-lf.douyin.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT'),
     'missing QUIC reject for webcast5-open-lf.douyin.com',

@@ -67,9 +67,10 @@ test('Tieba Stash override targets the protobuf ad payload and ad SDK hosts', as
   assert.match(override, /adBid/);
   assert.match(override, /cmd=309754/);
   assert.match(override, /cmd=309757/);
-  for (const host of ['afd.baidu.com', 'entry-su1.ubixioe.com', 'e-u1.ubixioe.com', 'rpe.xdplt.com', 'clickdsp.meituan.com', 'impdsp.meituan.com']) {
+  for (const host of ['entry-su1.ubixioe.com', 'e-u1.ubixioe.com', 'rpe.xdplt.com', 'clickdsp.meituan.com', 'impdsp.meituan.com']) {
     assert.match(override, new RegExp(`DOMAIN,${host.replaceAll('.', '\\.')},REJECT`));
   }
+  assert.doesNotMatch(override, /DOMAIN,afd\.baidu\.com,REJECT/);
   const patterns = [...override.matchAll(/match: '([^']+)'/g)].map((match) => match[1]);
   assert.equal(patterns.length, 2);
   const requestPattern = new RegExp(patterns[0]);

@@ -5,7 +5,6 @@ icon: 'https://tieba.baidu.com/favicon.ico'
 homepage: 'https://github.com/inderiva/sgmodule'
 
 rules:
-  - DOMAIN,afd.baidu.com,REJECT
   - DOMAIN,entry-su1.ubixioe.com,REJECT
   - DOMAIN,e-u1.ubixioe.com,REJECT
   - DOMAIN,rpe.xdplt.com,REJECT
